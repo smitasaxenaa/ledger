@@ -253,6 +253,18 @@
   .toast.stop{background:linear-gradient(120deg,var(--short),#c93338);}
   #fx{position:fixed;inset:0;pointer-events:none;z-index:90;display:none;}
 
+  /* ---- Sample data ---- */
+  .demobar{display:none;align-items:center;justify-content:space-between;gap:14px;background:var(--accent-soft);
+    border:1px solid var(--accent-2);border-radius:12px;padding:13px 15px;margin-bottom:16px;
+    font-size:12.5px;color:var(--accent);line-height:1.55;}
+  .demobar.show{display:flex;}
+  .demobar b{font-weight:800;}
+  .demobar .btn{flex:none;background:var(--surface);border-color:var(--accent-2);color:var(--accent);}
+  .empty .demo-cta{margin-top:20px;}
+  .empty .demo-cta .btn{margin:0 auto;}
+  .empty .demo-sub{margin-top:9px;font-size:12px;color:var(--faint);}
+  @media (max-width:640px){.demobar{flex-direction:column;align-items:stretch;text-align:left;}}
+
   /* ---- Sync ---- */
   .syncdot{width:8px;height:8px;border-radius:50%;background:var(--faint);display:inline-block;flex:none;}
   .btn.sync-ok{border-color:var(--long);color:var(--long);background:var(--long-soft);}
@@ -361,6 +373,10 @@
     <input type="file" id="fileIn" accept="application/json" hidden>
   </div>
 
+  <div class="demobar" id="demoBar">
+    <div><b>This is sample data.</b> Twelve invented calls, so the numbers above have something to work with. Nothing you change here is saved anywhere.</div>
+    <button class="btn" id="demoExit">Clear it and start mine</button>
+  </div>
   <div id="list"></div>
   <p class="foot" id="foot">Predictions are saved in <b>this browser on this device</b> — clearing site data erases them.<br>Turn on <b>Sync</b> to keep every device on the same ledger, or use <b>Export</b> for a file backup.</p>
 </div>
@@ -2207,7 +2223,10 @@ function render(){
   refreshStats();
   const list=$('#list');
   const rows=trades.filter(matches).sort((a,b)=>b.createdAt-a.createdAt);
-  if(!trades.length){list.innerHTML=`<div class="empty"><div class="big">No predictions yet</div>Log your first call to start the run to 100. Analysis first, price confirms later.</div>`;return;}
+  if(!trades.length){list.innerHTML=`<div class="empty"><div class="big">No predictions yet</div>Log your first call to start the run to 100. Analysis first, price confirms later.`
+    +(sync.mode?'':`<div class="demo-cta"><button class="btn" id="demoBtn">Show me sample data</button>
+      <div class="demo-sub">Twelve invented calls to look around with. Nothing gets saved.</div></div>`)
+    +`</div>`;return;}
   if(!rows.length){list.innerHTML=`<div class="empty"><div class="big">Nothing matches</div>Try a different filter or search.</div>`;return;}
   list.innerHTML=rows.map(cardHTML).join('');
   rows.filter(t=>t._open).forEach(t=>{createChart(t);refreshLivebox(t);});
@@ -2456,6 +2475,138 @@ function renderLW(cont,candles,t){
   try{const ro=new ResizeObserver(()=>{if(cont.clientWidth)chart.applyOptions({width:cont.clientWidth,height:cont.clientHeight||320});});ro.observe(cont);}catch(e){}
 }
 
+/* ---------------- Sample data ---------------- */
+/* A visitor landing on the public link would otherwise see an empty screen and
+   nothing to judge. Demo mode fills the ledger for the session only: persist()
+   and syncNow() both bail out while it's on, so it can never reach anyone's
+   stored data. Reloading the page clears it. */
+let demoMode=false;
+function dAgo(n){const d=new Date();d.setDate(d.getDate()-n);return d.toISOString().slice(0,10);}
+const DEMO=[
+  {d:74,symbol:'TECHM',dir:'Long',type:'Swing',setup:'Double bottom off a monthly fair value gap',
+   monthly:'Price tagged the top of the monthly FVG at 1540-1575 and held it on the second visit. Fair value area, not a level to fight.',
+   weekly:'Higher low intact. Last three weekly candles all closed above the 20W.',
+   daily:'Clean double bottom, neckline 1642. Second low came on lower volume than the first.',
+   hourly:'Broke the neckline and retested it as support without giving it back.',
+   entry:'1590',stop:'1528',t1:'1720',t2:'1810',status:'closed',outcome:'win',exitActual:'1724',
+   verdict:'sound',reviewNotes:'Waited for the neckline retest instead of front-running the pattern. That patience is the whole trade.'},
+
+  {d:66,symbol:'MPHASIS',dir:'Long',type:'Swing',setup:'Daily double bottom at prior demand',
+   monthly:'Long consolidation, no clear direction. Neutral.',
+   weekly:'Sitting on the weekly demand shelf that has produced three bounces since last year.',
+   daily:'Double bottom at 2705 and 2718. Neckline 2835.',
+   hourly:'Momentum shifted — series of higher lows into the neckline.',
+   entry:'2780',stop:'2688',t1:'2960',t2:'3080',status:'closed',outcome:'win',exitActual:'2968',
+   verdict:'sound',reviewNotes:'Took T1 and left T2 on the table. Correct given the weekly was only neutral.'},
+
+  {d:58,symbol:'OFSS',dir:'Short',type:'Swing',setup:'Fair value gap rejection with RSI divergence',
+   monthly:'Extended well above the mean after a year-long run.',
+   weekly:'Price made a higher high, RSI made a lower high. Momentum leaving.',
+   daily:'Tapped into the FVG at 9800-9950 and printed an upper wick.',
+   hourly:'Lower high forming, but no break of structure yet.',
+   entry:'9850',stop:'10240',t1:'9100',t2:'8700',status:'closed',outcome:'loss',exitActual:'10240',
+   verdict:'prob_miss',mistakes:['Entered before confirmation'],
+   reviewNotes:'Divergence was real, the entry was early. Hourly never broke structure — that was the missing confirmation and I skipped it.'},
+
+  {d:51,symbol:'HCLTECH',dir:'Short',type:'Positional',setup:'Support breached, squeeze under the trendline',
+   monthly:'Rolling over from the highs. Monthly candle closed below the prior month low.',
+   weekly:'Support at 1470 gone, and the retest failed from underneath.',
+   daily:'Price squeezing between the falling trendline and broken support. Range tightening every session.',
+   hourly:'Distribution — rallies getting sold into within the hour.',
+   entry:'1462',stop:'1518',t1:'1350',t2:'1290',status:'closed',outcome:'win',exitActual:'1352',
+   verdict:'sound',reviewNotes:'The squeeze resolved the way the higher timeframe said it would. Sizing could have been larger given how tight the stop was.'},
+
+  {d:44,symbol:'PERSISTENT',dir:'Long',type:'Swing',setup:'Bounce off the rising trendline',
+   monthly:'Uptrend intact but stretched.',
+   weekly:'Third touch of the rising trendline. Each bounce weaker than the last.',
+   daily:'No reversal candle yet — I called it before the bar closed.',
+   hourly:'Sideways.',
+   entry:'5420',stop:'5180',t1:'5900',status:'closed',outcome:'loss',exitActual:'5180',
+   verdict:'bad_call',mistakes:['Entered before confirmation','Ignored higher timeframe'],
+   reviewNotes:'Third touch of a trendline is the weakest one, and I knew it. Bought a level because it was there, not because price did anything.'},
+
+  {d:38,symbol:'RELIANCE',dir:'Long',type:'Positional',setup:'Range breakout retest',
+   monthly:'Multi-month range between 1180 and 1420. Breakout attempt at the top.',
+   weekly:'Closed above the range high on strong volume.',
+   daily:'Came back to retest 1420 and held it.',
+   hourly:'Choppy, no clean structure.',
+   entry:'1436',stop:'1388',t1:'1560',status:'closed',outcome:'breakeven',exitActual:'1436',
+   verdict:'prob_miss',mistakes:['Moved / widened stop'],
+   reviewNotes:'Widened the stop when it went against me, then panicked out flat when it came back. Should have either honoured the first stop or the first plan.'},
+
+  {d:31,symbol:'TATAMOTORS',dir:'Short',type:'Swing',setup:'Lower high into supply',
+   monthly:'Range-bound.',
+   weekly:'Rejection wick off the weekly supply zone at 780.',
+   daily:'Lower high confirmed, structure breaking down.',
+   hourly:'Setting up nicely for the entry.',
+   entry:'742',stop:'778',t1:'660',status:'closed',outcome:'invalidated',
+   verdict:'sound',reviewNotes:'Gapped straight through the trigger on results before the entry filled. Setup never happened — right to not chase it.'},
+
+  {d:26,symbol:'TITAN',dir:'Long',type:'Swing',setup:'Flag continuation after an impulse leg',
+   monthly:'Strong uptrend.',
+   weekly:'Tight bull flag after a wide impulse candle.',
+   daily:'Flag holding, volume drying up inside it exactly as it should.',
+   hourly:'Break of the flag high.',
+   entry:'3620',stop:'3510',t1:'3880',status:'closed',outcome:'win',exitActual:'3892',
+   verdict:'lucky',reviewNotes:'Hit target on a broker upgrade, not on the pattern. The flag had already stalled two sessions before. Won money, called it wrong.'},
+
+  {d:19,symbol:'SBIN',dir:'Long',type:'Positional',setup:'Breakout from a year-long base',
+   monthly:'Base built across fourteen months, now resolving upward.',
+   weekly:'Closed above the base high with the widest weekly range in a year.',
+   daily:'Held the breakout level on the pullback.',
+   hourly:'Higher lows all the way up.',
+   entry:'845',stop:'806',t1:'935',t2:'990',status:'closed',outcome:'win',exitActual:'938',
+   verdict:'sound',reviewNotes:'Best call of the run. Every timeframe pointed the same way — those are the only ones worth sizing up on.'},
+
+  {d:14,symbol:'ETERNAL',dir:'Long',type:'Swing',setup:'Dip buy at the rising 50 DMA',
+   monthly:'Uptrend, but a long way from any support.',
+   weekly:'Bearish engulfing the week before. I chose to ignore it.',
+   daily:'Touched the 50 DMA.',
+   hourly:'Still making lower lows when I entered.',
+   entry:'318',stop:'298',t1:'358',status:'closed',outcome:'loss',exitActual:'298',
+   verdict:'bad_call',mistakes:['Directional bias','Ignored higher timeframe'],
+   reviewNotes:'Wanted to be long this name and went looking for a reason. The weekly engulfing was right there and I argued past it.'},
+
+  {d:6,symbol:'LT',dir:'Long',type:'Swing',setup:'Higher low after a break of structure',
+   monthly:'Uptrend intact.',
+   weekly:'Broke to a new high, now pulling back into the breakout zone.',
+   daily:'Higher low forming at 3580. Watching for the reclaim.',
+   hourly:'Reclaimed and holding above.',
+   entry:'3624',stop:'3540',t1:'3820',t2:'3940',status:'open'},
+
+  {d:2,symbol:'INFY',dir:'Long',type:'Swing',setup:'Inverse head and shoulders on the daily',
+   monthly:'Basing after a long decline.',
+   weekly:'Downtrend line about to be tested from below.',
+   daily:'Inverse H&S, neckline 1618. Right shoulder still forming.',
+   hourly:'Coiling under the neckline.',
+   trigger:'Daily close above 1618 on above-average volume. No close, no trade.',
+   entry:'1626',stop:'1562',t1:'1748',t2:'1820',status:'pending'}
+];
+function demoTrades(){
+  return DEMO.map((x,i)=>{
+    const{d,...r}=x;
+    return Object.assign({
+      id:'demo-'+i,createdAt:Date.now()-d*864e5,updatedAt:Date.now()-d*864e5,
+      date:dAgo(d),exchange:'NSE',trigger:'',monthly:'',weekly:'',daily:'',hourly:'',
+      t2:'',outcome:null,verdict:null,mistakes:[],reviewNotes:'',exitActual:null,_open:false
+    },r);
+  });
+}
+function updateDemoBar(){
+  const bar=$('#demoBar');if(bar)bar.classList.toggle('show',demoMode);
+}
+function enterDemo(){
+  demoMode=true;trades=demoTrades();
+  render();updateDemoBar();
+  toast('Sample data loaded — nothing here is saved');
+}
+async function exitDemo(){
+  demoMode=false;
+  try{const d=await sGet(KEY);trades=(d?JSON.parse(d):[]).map(t=>Object.assign({mistakes:[],_open:false},t));}catch(e){trades=[];}
+  resnap();render();updateDemoBar();
+  toast('Cleared — the ledger is yours now');
+}
+
 /* ---------------- Sync ---------------- */
 /* The browser copy is a cache; the source of truth lives in a secret gist or on
    an endpoint you control. Every prediction carries an updatedAt, deletions
@@ -2571,7 +2722,7 @@ function scheduleSync(){
   syncTimer=setTimeout(()=>syncNow(true),2500);
 }
 async function syncNow(silent){
-  if(!sync.mode||syncing)return;
+  if(!sync.mode||syncing||demoMode)return;
   if(sync.mode==='gist'&&!sync.token){setSync('err','Add a GitHub token first.');return;}
   if(sync.mode==='endpoint'&&!sync.endpoint){setSync('err','Add an endpoint URL first.');return;}
   syncing=true;setSync('busy','Syncing…');
@@ -2615,7 +2766,7 @@ function readSetupCode(code){
 
 /* ---------------- Interactions ---------------- */
 async function saveLocal(){await sSet(KEY,JSON.stringify(trades.map(cleanTrade)));await sSet(DKEY,JSON.stringify(tombstones));}
-async function persist(){stampChanges();await saveLocal();scheduleSync();}
+async function persist(){if(demoMode)return;stampChanges();await saveLocal();scheduleSync();}
 function find(id){return trades.find(t=>t.id===id);}
 function setHeadStatus(t){const b=document.querySelector(`[data-card="${t.id}"] .card-head .outcome`);if(b)b.outerHTML=statusLabel(t);}
 function setRRLine(t){const el=document.querySelector(`[data-card="${t.id}"] [data-rrline]`);if(el)el.innerHTML=rrLineHTML(t);}
@@ -2642,6 +2793,8 @@ document.addEventListener('click',async e=>{
     if(role==='verdict'){t.verdict=(t.verdict===v)?null:v;p.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===t.verdict));refreshStats();await persist();return;}
     if(role==='mistake'){t.mistakes=t.mistakes||[];const i=t.mistakes.indexOf(v);i>=0?t.mistakes.splice(i,1):t.mistakes.push(v);seg.classList.toggle('on',i<0);await persist();return;}
   }
+  if(e.target.closest('#demoBtn')){enterDemo();return;}
+  if(e.target.closest('#demoExit')){exitDemo();return;}
   const ivBtn=e.target.closest('[data-iv]');
   if(ivBtn){
     settings.ivl=ivBtn.dataset.iv;await sSet(SKEY,JSON.stringify(settings));
@@ -2796,7 +2949,7 @@ $('#y_off').onclick=async()=>{
   if(!ok)return;
   sync={mode:'',token:'',gistId:'',endpoint:'',epToken:''};
   await sSet(YKEY,JSON.stringify(sync));
-  setSync('off','Not connected.');closeSyncDrawer();toast('Sync disconnected');
+  setSync('off','Not connected.');closeSyncDrawer();render();toast('Sync disconnected');
 };
 $('#saveSyncBtn').onclick=async()=>{
   const on=$('#y_on').checked;
@@ -2804,8 +2957,8 @@ $('#saveSyncBtn').onclick=async()=>{
   sync.token=$('#y_token').value.trim();sync.gistId=$('#y_gist').value.trim();
   sync.endpoint=$('#y_ep').value.trim();sync.epToken=$('#y_eptoken').value.trim();
   await sSet(YKEY,JSON.stringify(sync));
-  if(!sync.mode){setSync('off','Not connected.');closeSyncDrawer();toast('Sync off');return;}
-  closeSyncDrawer();
+  if(!sync.mode){setSync('off','Not connected.');closeSyncDrawer();render();toast('Sync off');return;}
+  closeSyncDrawer();render();
   await syncNow(false);
   if(syncState==='ok')toast('Synced — this device is connected');
 };
